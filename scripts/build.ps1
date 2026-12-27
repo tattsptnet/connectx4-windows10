@@ -55,6 +55,48 @@ if (-not $MsvcRoot) {
 $tools = Join-Path $MsvcRoot 'bin/Hostx64/x64'
 $compiler = Join-Path $tools 'cl.exe'
 $linker = Join-Path $tools 'link.exe'
+
+# The portable firmware and Ethernet tests run in user mode with the MSVC CRT.
+$windowsKits = Join-Path ${env:ProgramFiles(x86)} 'Windows Kits/10/Lib'
+$testKit = Get-ChildItem $windowsKits -Directory |
+    Where-Object {
+        (Test-Path (Join-Path $_.FullName 'ucrt/x64/libucrt.lib')) -and
+        (Test-Path (Join-Path $_.FullName 'um/x64/kernel32.lib'))
+    } |
+    Sort-Object { [version]$_.Name } -Descending | Select-Object -First 1
+if (-not $testKit) { throw 'Install an x64 Windows SDK with the Visual Studio C++ tools to run the tests.' }
+$testCases = [ordered]@{
+    test_command_queue = @('command_queue.c')
+    test_issi = @('issi.c')
+    test_hca = @('hca.c')
+    test_ethernet = @('ethernet_ring.c', 'ethernet_objects.c', 'ethernet_port.c', 'hca.c')
+}
+$testOptions = @(
+    '/nologo', '/TC', '/std:c11', '/MT', '/W4', '/WX', '/X', "/I$source",
+    "/I$(Join-Path $MsvcRoot 'include')", "/I$(Join-Path $SdkRoot "Include/$kitVersion/ucrt")"
+)
+$testLibraries = @(
+    '/link'
+    "/LIBPATH:$(Join-Path $MsvcRoot 'lib/x64')"
+    "/LIBPATH:$(Join-Path $testKit.FullName 'ucrt/x64')"
+    "/LIBPATH:$(Join-Path $testKit.FullName 'um/x64')"
+)
+foreach ($test in $testCases.Keys) {
+    $testDirectory = Join-Path $objects $test
+    New-Item -ItemType Directory -Force $testDirectory | Out-Null
+    $executable = Join-Path $testDirectory "$test.exe"
+    $testSource = Join-Path $repository "tests/$test.c"
+    $implementation = $testCases[$test] | ForEach-Object { Join-Path $source $_ }
+    Push-Location $testDirectory
+    try {
+        Invoke-Tool $compiler ($testOptions + @("/Fe$executable", $testSource) + $implementation + $testLibraries)
+        Invoke-Tool $executable @()
+        Write-Host "Passed $test"
+    } finally {
+        Pop-Location
+    }
+}
+
 $kitIncludes = @(
     (Join-Path $WdkRoot "Include/$kitVersion/km")
     (Join-Path $SdkRoot "Include/$kitVersion/shared")

@@ -23,6 +23,8 @@ Para compilar localmente, usa PowerShell 7 e Visual Studio 2022 com as ferrament
 
 O script descarrega as versões fixas `10.0.26100.6584` do SDK e do WDK da Microsoft a partir do NuGet e gera o pacote em `build/package`. Podes indicar instalações já extraídas com `-SdkRoot` e `-WdkRoot` e selecionar a versão do MSVC com `-MsvcRoot`. O Inf2Cat verifica o pacote para Windows 10 x64.
 
+Antes de gerar o pacote, o script compila e executa quatro testes em modo de utilizador, com avisos do compilador tratados como erros. Cobrem a fila de comandos DMA, a negociação ISSI, a gestão de páginas do firmware e as filas e operações Ethernet. São verificações sem placa física. Os resultados das duas portas acima vêm do ensaio com a placa e com o pacote assinado para teste.
+
 ## Instalação em Test Mode
 
 Estas instruções aplicam-se ao pacote que foi assinado localmente e usado para validar ambas as portas. É um ZIP separado do artefacto sem assinatura do GitHub Actions. O SHA-256 do ZIP de teste é `1D157785355B3BFB7666B6C06955479E0968EDFDC7B17743B5E3561BE7DB6BCF`.
